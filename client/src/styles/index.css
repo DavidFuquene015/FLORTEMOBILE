@@ -1,0 +1,769 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html {
+  font-size: 14px;
+}
+
+@media (min-width: 640px) {
+  html {
+    font-size: 15px;
+  }
+}
+
+@media (min-width: 1024px) {
+  html {
+    font-size: 16px;
+  }
+}
+
+:root {
+  color-scheme: light;
+  --color-background: #ffffff;
+  --color-surface: rgba(255, 255, 255, 0.75);
+  --color-text: #1a1a1a;
+  --color-muted: rgba(60, 60, 60, 0.72);
+  --color-border: rgba(255, 255, 255, 0.35);
+  --color-accent: #39A900;
+  --color-accent-soft: rgba(57, 169, 0, 0.18);
+  --drop-shadow-strong: none;
+  --drop-shadow-soft: none;
+}
+
+.dark {
+  color-scheme: dark;
+  --color-background: #0f0f0f;
+  --color-surface: rgba(30, 30, 30, 0.7);
+  --color-text: #e8e8e8;
+  --color-muted: rgba(170, 170, 170, 0.65);
+  --color-border: rgba(255, 255, 255, 0.03);
+  --color-accent: #5BD116;
+  --color-accent-soft: rgba(91, 209, 22, 0.12);
+  --drop-shadow-strong: none;
+  --drop-shadow-soft: none;
+}
+
+/* Eliminar todas las sombras del aplicativo */
+*,
+*::before,
+*::after {
+  box-shadow: none !important;
+  -webkit-box-shadow: none !important;
+}
+
+body {
+  @apply bg-[var(--color-background)] text-[var(--color-text)] font-sans;
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--color-background);
+  background-image: none;
+  transition: background-color 0.3s ease;
+}
+
+/* Contenido principal: will-change ayuda al compositing para backdrop-filter del nav */
+.app-main {
+  will-change: scroll-position;
+}
+/* Saturación aplicada al contenido (evitar en body/app-main para que backdrop-filter funcione) */
+.app-main > div {
+  filter: saturate(1.05);
+}
+/* Excluir saturate global de: anuncios, fotos perfil/portada, historias, multimedia */
+[data-no-saturate] {
+  filter: saturate(0.95); /* Contrarresta el 1.05 del app-main para dejar saturación normal */
+}
+
+/* Barra de navegación: solo sombra inferior */
+.nav-glass {
+  background: transparent !important;
+  box-shadow: 0 12px 40px -6px rgba(0, 12, 40, 0.14), 0 6px 20px -4px rgba(0, 12, 40, 0.09) !important;
+  -webkit-box-shadow: 0 12px 40px -6px rgba(0, 12, 40, 0.14), 0 6px 20px -4px rgba(0, 12, 40, 0.09) !important;
+}
+.dark .nav-glass {
+  box-shadow: 0 12px 44px -6px rgba(0, 12, 40, 0.4), 0 6px 22px -4px rgba(0, 12, 40, 0.25) !important;
+  -webkit-box-shadow: 0 12px 44px -6px rgba(0, 12, 40, 0.4), 0 6px 22px -4px rgba(0, 12, 40, 0.25) !important;
+}
+
+/* Botones de navegación: diseño mejorado con estados claros */
+.nav-btn {
+  position: relative;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  background: rgba(255, 255, 255, 0.7);
+  transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.nav-btn:hover:not(.nav-btn-active) {
+  background: rgba(34, 197, 94, 0.1) !important;
+  border-color: rgba(34, 197, 94, 0.25) !important;
+}
+.dark .nav-btn {
+  border-color: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.05);
+}
+.nav-btn.nav-btn-active {
+  background: white !important;
+  border-color: rgba(34, 197, 94, 0.35) !important;
+  box-shadow: 0 2px 12px -2px rgba(34, 197, 94, 0.2), 0 4px 14px -2px rgba(0, 0, 0, 0.06) !important;
+  -webkit-box-shadow: 0 2px 12px -2px rgba(34, 197, 94, 0.2), 0 4px 14px -2px rgba(0, 0, 0, 0.06) !important;
+}
+.dark .nav-btn:hover:not(.nav-btn-active) {
+  background: rgba(34, 197, 94, 0.12) !important;
+  border-color: rgba(34, 197, 94, 0.25) !important;
+}
+.dark .nav-btn.nav-btn-active {
+  background: rgb(38 38 38) !important;
+  border-color: rgba(34, 197, 94, 0.4) !important;
+  box-shadow: 0 2px 12px -2px rgba(34, 197, 94, 0.25), 0 4px 14px -2px rgba(0, 0, 0, 0.2) !important;
+  -webkit-box-shadow: 0 2px 12px -2px rgba(34, 197, 94, 0.25), 0 4px 14px -2px rgba(0, 0, 0, 0.2) !important;
+}
+/* Icono activo: fondo verde muy sutil */
+.nav-btn-icon-active {
+  background: rgba(34, 197, 94, 0.15) !important;
+  box-shadow: none !important;
+  -webkit-box-shadow: none !important;
+}
+.dark .nav-btn-icon-active {
+  background: rgba(34, 197, 94, 0.2) !important;
+}
+/* Icono inactivo: círculo con fondo suave y sombra */
+.nav-btn-icon {
+  background: rgba(255, 255, 255, 0.9) !important;
+  box-shadow: 0 2px 6px -2px rgba(0, 0, 0, 0.1) !important;
+  -webkit-box-shadow: 0 2px 6px -2px rgba(0, 0, 0, 0.1) !important;
+}
+.dark .nav-btn-icon {
+  background: rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.3) !important;
+  -webkit-box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.3) !important;
+}
+
+.dark body {
+  background-color: #0f0f0f;
+  background-image: none;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 100, 100, 0.2);
+  border-radius: 9999px;
+}
+
+/* Ayudar al compositing para que backdrop-filter del nav funcione */
+.app-main {
+  will-change: scroll-position;
+}
+
+@layer utilities {
+  .hide-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  
+  .hide-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Eliminar sombras en contenedores de scroll */
+  section[ref="feedSectionRef"],
+  section.feed-section,
+  .feed-scroll-container {
+    box-shadow: none !important;
+    -webkit-box-shadow: none !important;
+  }
+
+  /* Asegurar que no haya sombras en el contenedor principal del feed */
+  .feed-section::after,
+  .feed-section::before {
+    display: none !important;
+    box-shadow: none !important;
+  }
+
+  /* Eliminar línea que interrumpe la vista entre header y contenido (chats, proyectos, biblioteca, moderación) */
+  /* Excluir .nav-glass para permitir glassmorphism en la barra principal */
+  header.sticky.top-0.glass-liquid:not(.nav-glass),
+  header.glass-liquid:not(.nav-glass),
+  header.glass-liquid-strong:not(.nav-glass),
+  /* Sidebars y contenedores con bordes que generan línea visible */
+  .chats-layout [class*="border-r"].glass-liquid,
+  .chats-layout [class*="border-b"].glass-liquid,
+  [class*="border-r"].glass-liquid-strong,
+  [class*="border-b"].glass-liquid-strong {
+    box-shadow: none !important;
+    border-bottom-width: 0 !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  /* Restaurar border-bottom solo donde no sea header (evitar colapsar bordes de secciones) */
+  .chats-layout [class*="border-b"].glass-liquid,
+  .chats-layout [class*="border-b"].glass-liquid-strong {
+    border-bottom-width: 1px !important;
+  }
+
+  /* Evitar glitches del efecto glass al hacer hover en la barra de navegación */
+  header.sticky nav {
+    isolation: isolate;
+  }
+  header.sticky nav > div {
+    isolation: isolate;
+  }
+  header.sticky nav a {
+    transform: translateZ(0);
+    backface-visibility: hidden;
+  }
+
+  /* Glassmorphism en la barra de navegación principal */
+  .nav-glass {
+    position: relative;
+    isolation: isolate;
+    transform: translateZ(0);
+    backdrop-filter: blur(24px) saturate(1.6) !important;
+    -webkit-backdrop-filter: blur(24px) saturate(1.6) !important;
+  background: linear-gradient(135deg,
+      rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.12) 50%, rgba(255, 255, 255, 0.06) 100%) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.3);
+  }
+  .dark .nav-glass {
+    backdrop-filter: blur(28px) saturate(1.5) !important;
+    -webkit-backdrop-filter: blur(28px) saturate(1.5) !important;
+    background: linear-gradient(135deg,
+        rgba(50, 50, 50, 0.4) 0%,
+        rgba(30, 30, 30, 0.25) 50%,
+        rgba(20, 20, 20, 0.12) 100%) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  }
+
+  .glass-liquid {
+    @apply backdrop-blur-[0px] saturate-[1.2];
+    background: linear-gradient(120deg,
+        rgba(255, 255, 255, 0.25) 0%,
+        rgba(255, 255, 255, 0.05) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+  }
+
+  .dark .glass-liquid {
+    @apply backdrop-blur-[0px] saturate-[1.2];
+    background: linear-gradient(120deg,
+        rgba(40, 40, 40, 0.4) 0%,
+        rgba(25, 25, 25, 0.2) 100%);
+    border: 1px solid transparent;
+  }
+
+  .glass-liquid-strong {
+    @apply backdrop-blur-[0px] saturate-[1.3];
+    background: linear-gradient(120deg,
+        rgba(255, 255, 255, 0.35) 0%,
+        rgba(255, 255, 255, 0.12) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+  }
+
+  .dark .glass-liquid-strong {
+    @apply backdrop-blur-[0px] saturate-[1.3];
+    background: linear-gradient(120deg,
+        rgba(45, 45, 45, 0.55) 0%,
+        rgba(30, 30, 30, 0.35) 100%);
+    border: 1px solid transparent;
+  }
+
+  .glass-frosted {
+    @apply backdrop-blur-[0px] saturate-[1.4];
+    background: linear-gradient(120deg,
+        rgba(255, 255, 255, 0.95) 0%,
+        rgba(255, 255, 255, 0.92) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.4);
+  }
+
+  .dark .glass-frosted {
+    @apply backdrop-blur-[0px] saturate-[1.4];
+    background: linear-gradient(120deg,
+        rgba(15, 15, 15, 0.95) 0%,
+        rgba(15, 15, 15, 0.92) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+
+  .glass-frosted-card {
+    @apply backdrop-blur-[0px] saturate-[1.4];
+    background: linear-gradient(120deg,
+        rgba(255, 255, 255, 0.90) 0%,
+        rgba(255, 255, 255, 0.88) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+  }
+
+  .dark .glass-frosted-card {
+    @apply backdrop-blur-[0px] saturate-[1.4];
+    background: linear-gradient(120deg,
+        rgba(15, 15, 15, 0.90) 0%,
+        rgba(15, 15, 15, 0.88) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .post-card-shadow {
+    box-shadow: none !important;
+  }
+
+  .dark .post-card-shadow {
+    box-shadow: none !important;
+  }
+
+  /* Botones de acción de publicaciones (Reaccionar, Comentar, Compartir, Guardar) - sin fondo */
+  .post-action-btn {
+    @apply text-[var(--color-text)] transition-colors duration-200;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  .post-action-btn:hover {
+    @apply text-sena-green;
+  }
+
+  .post-action-btn:focus {
+    outline: none !important;
+    --tw-ring-width: 0 !important;
+    --tw-ring-color: transparent !important;
+  }
+
+  .post-action-btn:focus-visible {
+    outline: 2px solid transparent !important;
+    outline-offset: 2px;
+    --tw-ring-width: 0 !important;
+    --tw-ring-color: transparent !important;
+  }
+
+  /* Diálogo de eliminar */
+  .glass-dialog-delete {
+    @apply backdrop-blur-[0px] saturate-[1.4];
+    background: 
+      linear-gradient(135deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.38) 100%),
+      radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.12), transparent 70%);
+    border: 1px solid rgba(255, 255, 255, 0.5) !important;
+    position: relative;
+  }
+
+  .glass-dialog-delete::before {
+    display: none;
+  }
+
+  .dark .glass-dialog-delete {
+    @apply backdrop-blur-[0px] saturate-[1.5];
+    background: 
+      linear-gradient(135deg, rgba(45, 45, 45, 0.48) 0%, rgba(38, 38, 38, 0.42) 100%),
+      radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.06), transparent 70%);
+    border: 1px solid rgba(255, 255, 255, 0.22) !important;
+    box-shadow:
+      0 28px 80px -12px rgba(239, 68, 68, 0.45),
+      0 16px 40px -8px rgba(239, 68, 68, 0.35),
+      inset 0 1px 1px 0 rgba(255, 255, 255, 0.2),
+      inset 0 -1px 1px 0 rgba(255, 255, 255, 0.08) !important;
+    position: relative;
+  }
+
+  /* Dropdown de notificaciones con más desenfoque y sin sombra verde */
+  .glass-notification-dropdown {
+    @apply backdrop-blur-[0px] saturate-[1.6];
+    background: 
+      linear-gradient(135deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.88) 100%),
+      radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.42), transparent 70%);
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    box-shadow:
+      0 24px 72px -12px rgba(0, 0, 0, 0.08),
+      0 12px 32px -8px rgba(0, 0, 0, 0.06),
+      inset 0 1px 1px 0 rgba(255, 255, 255, 0.7),
+      inset 0 -1px 1px 0 rgba(255, 255, 255, 0.25);
+    position: relative;
+  }
+
+  .glass-notification-dropdown::before {
+    display: none;
+  }
+
+  .glass-notification-dropdown::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(135deg, 
+      rgba(255, 255, 255, 0.5) 0%, 
+      rgba(255, 255, 255, 0.1) 25%,
+      transparent 50%,
+      rgba(255, 255, 255, 0.1) 75%,
+      rgba(255, 255, 255, 0.3) 100%);
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .dark .glass-notification-dropdown {
+    @apply backdrop-blur-[0px] saturate-[1.7];
+    background: 
+      linear-gradient(135deg, rgba(28, 28, 28, 0.95) 0%, rgba(23, 23, 23, 0.92) 100%),
+      radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.08), transparent 70%);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    box-shadow:
+      0 28px 80px -12px rgba(0, 0, 0, 0.4),
+      0 16px 40px -8px rgba(0, 0, 0, 0.3),
+      inset 0 1px 1px 0 rgba(255, 255, 255, 0.2),
+      inset 0 -1px 1px 0 rgba(255, 255, 255, 0.08);
+    position: relative;
+  }
+
+  .glass-liquid-deep {
+    @apply backdrop-blur-[0px] saturate-[1.4];
+    background: 
+      linear-gradient(135deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.38) 100%),
+      radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.12), transparent 70%);
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    box-shadow:
+      0 24px 72px -12px rgba(20, 20, 20, 0.12),
+      0 12px 32px -8px rgba(20, 20, 20, 0.08),
+      inset 0 1px 1px 0 rgba(255, 255, 255, 0.7),
+      inset 0 -1px 1px 0 rgba(255, 255, 255, 0.25);
+    position: relative;
+  }
+
+  .glass-liquid-deep::before {
+    display: none;
+  }
+
+  .glass-liquid-deep::after {
+    display: none;
+  }
+
+  .dark .glass-liquid-deep {
+    @apply backdrop-blur-[0px] saturate-[1.5];
+    background: 
+      linear-gradient(135deg, rgba(45, 45, 45, 0.48) 0%, rgba(38, 38, 38, 0.42) 100%),
+      radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.06), transparent 70%);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    box-shadow:
+      0 28px 80px -12px rgba(0, 0, 0, 0.4),
+      0 16px 40px -8px rgba(0, 0, 0, 0.3),
+      inset 0 1px 1px 0 rgba(255, 255, 255, 0.2),
+      inset 0 -1px 1px 0 rgba(255, 255, 255, 0.08);
+    position: relative;
+  }
+
+  .dark .glass-liquid-deep::before {
+    display: none;
+  }
+
+  .dark .glass-liquid-deep::after {
+    display: none;
+  }
+
+  /* Excluir saturate de: anuncios, fotos perfil/portada, historias, multimedia en posts/chats */
+  .glass-liquid:has(img),
+  .glass-liquid:has(video),
+  .glass-liquid-strong:has(img),
+  .glass-liquid-strong:has(video),
+  .glass-liquid-deep:has(img),
+  .glass-liquid-deep:has(video),
+  .glass-frosted:has(img),
+  .glass-frosted:has(video),
+  .glass-frosted-card:has(img),
+  .glass-frosted-card:has(video) {
+    backdrop-filter: blur(12px) saturate(1) !important;
+    -webkit-backdrop-filter: blur(12px) saturate(1) !important;
+  }
+  .dark .glass-liquid:has(img),
+  .dark .glass-liquid:has(video),
+  .dark .glass-liquid-strong:has(img),
+  .dark .glass-liquid-strong:has(video),
+  .dark .glass-liquid-deep:has(img),
+  .dark .glass-liquid-deep:has(video),
+  .dark .glass-frosted:has(img),
+  .dark .glass-frosted:has(video),
+  .dark .glass-frosted-card:has(img),
+  .dark .glass-frosted-card:has(video) {
+    backdrop-filter: blur(16px) saturate(1) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(1) !important;
+  }
+
+  /* Gradiente cónico animado con contorno en ondas para el botón Crear historia */
+  .story-create-wave {
+    position: relative;
+    padding: 2px;
+    border-radius: 50%;
+    overflow: visible;
+  }
+  .story-create-wave::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: conic-gradient(
+      from 0deg,
+      rgba(57, 169, 0, 0.2) 0deg,
+      rgba(57, 169, 0, 0.45) 70deg,
+      rgba(16, 185, 129, 0.45) 150deg,
+      rgba(57, 169, 0, 0.3) 230deg,
+      rgba(57, 169, 0, 0.45) 310deg,
+      rgba(57, 169, 0, 0.2) 360deg
+    );
+    animation: story-wave-rotate 5s linear infinite;
+    pointer-events: none;
+  }
+  /* Contorno en ondas - sobresale sutilmente, tono suave */
+  .story-create-wave::after {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    padding: 1.5px;
+    background: conic-gradient(
+      from 0deg,
+      rgba(57, 169, 0, 0.12) 0deg,
+      rgba(57, 169, 0, 0.06) 45deg,
+      rgba(16, 185, 129, 0.14) 90deg,
+      rgba(16, 185, 129, 0.05) 135deg,
+      rgba(57, 169, 0, 0.1) 180deg,
+      rgba(57, 169, 0, 0.04) 225deg,
+      rgba(16, 185, 129, 0.12) 270deg,
+      rgba(16, 185, 129, 0.06) 315deg,
+      rgba(57, 169, 0, 0.12) 360deg
+    );
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    animation: story-wave-morph 3s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite, story-wave-rotate 5s linear infinite;
+    pointer-events: none;
+  }
+  .story-create-wave > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Mismo estilo que Crear/Tus historias pero sin animación - para otros usuarios */
+  .story-create-wave-static {
+    position: relative;
+    padding: 2px;
+    border-radius: 50%;
+    overflow: visible;
+  }
+  .story-create-wave-static::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: conic-gradient(
+      from 0deg,
+      rgba(57, 169, 0, 0.2) 0deg,
+      rgba(57, 169, 0, 0.45) 70deg,
+      rgba(16, 185, 129, 0.45) 150deg,
+      rgba(57, 169, 0, 0.3) 230deg,
+      rgba(57, 169, 0, 0.45) 310deg,
+      rgba(57, 169, 0, 0.2) 360deg
+    );
+    pointer-events: none;
+  }
+  .story-create-wave-static::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    padding: 1px;
+    border-radius: 55% 45% 52% 48% / 48% 55% 45% 52%;
+    background: conic-gradient(
+      from 0deg,
+      rgba(57, 169, 0, 0.12) 0deg,
+      rgba(57, 169, 0, 0.06) 45deg,
+      rgba(16, 185, 129, 0.14) 90deg,
+      rgba(16, 185, 129, 0.05) 135deg,
+      rgba(57, 169, 0, 0.1) 180deg,
+      rgba(57, 169, 0, 0.04) 225deg,
+      rgba(16, 185, 129, 0.12) 270deg,
+      rgba(16, 185, 129, 0.06) 315deg,
+      rgba(57, 169, 0, 0.12) 360deg
+    );
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+  .story-create-wave-static > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  @keyframes story-wave-rotate {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  /* Ondas más realistas: 8 fases para propagación fluida tipo agua */
+  @keyframes story-wave-morph {
+    0%, 100% { border-radius: 58% 42% 55% 45% / 42% 58% 42% 58%; }
+    12.5% { border-radius: 52% 48% 58% 42% / 48% 52% 48% 52%; }
+    25% { border-radius: 45% 55% 48% 52% / 55% 45% 55% 45%; }
+    37.5% { border-radius: 48% 52% 45% 55% / 52% 48% 52% 48%; }
+    50% { border-radius: 55% 45% 52% 48% / 45% 55% 45% 55%; }
+    62.5% { border-radius: 42% 58% 55% 45% / 58% 42% 58% 42%; }
+    75% { border-radius: 48% 52% 42% 58% / 52% 48% 52% 48%; }
+    87.5% { border-radius: 52% 48% 55% 45% / 48% 52% 48% 52%; }
+  }
+
+  /* Fondo sutil para la vista de comunidades, distinto al dashboard principal */
+  .communities-shell {
+    background-image:
+      radial-gradient(circle at 0% 0%, rgba(34, 197, 94, 0.10), transparent 55%),
+      radial-gradient(circle at 100% 100%, rgba(22, 163, 74, 0.08), transparent 55%),
+      linear-gradient(135deg, rgba(255, 255, 255, 0.96), rgba(248, 250, 252, 0.96));
+  }
+
+  .dark .communities-shell {
+    background-image:
+      radial-gradient(circle at 0% 0%, rgba(34, 197, 94, 0.12), transparent 55%),
+      radial-gradient(circle at 100% 100%, rgba(22, 163, 74, 0.08), transparent 55%),
+      linear-gradient(135deg, #0a0a0a, #0f0f0f);
+  }
+
+  /* Estilo tipográfico tipo iOS para zonas de chat/comunidades */
+  .chat-ios {
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
+      "San Francisco", "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    letter-spacing: -0.01em;
+  }
+
+  /* Evitar línea/resplandor verde en página de Chats - aislar y recortar artefactos */
+  .chats-layout {
+    isolation: isolate;
+    overflow-x: clip;
+  }
+  .chats-layout .grid,
+  .chats-layout .grid > * {
+    overflow-x: hidden;
+  }
+  .chats-layout .glass-liquid {
+    box-shadow: 0 2px 8px 0 rgba(20, 20, 20, 0.06) !important;
+  }
+  /* Recortar anillos/rings que generan línea verde horizontal */
+  .chats-layout [class*="overflow-y-auto"] {
+    overflow-x: hidden !important;
+  }
+
+  /* ===== SOLUCIÓN GLOBAL: Línea/resplandor verde =====
+   * CAUSA RAÍZ: focus:ring-2 + focus:ring-offset-2 + focus:ring-sena-green crean
+   * box-shadows que se superponen cuando varios botones/iconos están alineados
+   * (headers, barras de acción, etc.), generando una banda horizontal verde.
+   * También: focus-within:ring, ring-sena-green/45 en items seleccionados,
+   * y box-shadows con rgba(57,169,0,...) que suman al resplandor.
+   * Solución: eliminar ring-offset y contener overflow en zonas críticas. */
+  [class*="ring-offset"]:focus,
+  [class*="ring-offset"]:focus-visible,
+  [class*="focus:ring-offset"]:focus,
+  [class*="focus:ring-offset"]:focus-visible,
+  [class*="focus-within:ring"]:focus-within,
+  /* Items seleccionados (chat, etc.) con ring-sena-green + ring-offset */
+  [class*="ring-sena-green"][class*="ring-offset"],
+  [class*="ring-emerald"][class*="ring-offset"] {
+    --tw-ring-offset-width: 0px !important;
+  }
+  /* Contener sombras en headers y barras de acción (avatar + iconos) */
+  header.flex,
+  header[class*="flex"][class*="items-center"] {
+    overflow-x: clip;
+  }
+  /* Contener resplandor en contenedores de botones de acción */
+  .flex.items-center.gap-2:has(button[class*="focus:ring-sena-green"]),
+  .flex.gap-2:has(button[class*="focus:ring-sena-green"]) {
+    overflow-x: clip;
+  }
+  /* Items seleccionados con ring-sena-green + ring-offset (siempre visibles, no solo en focus) */
+  [class*="ring-sena-green"][class*="ring-offset"] {
+    --tw-ring-offset-width: 0px !important;
+  }
+}
+
+@keyframes chat-message-in {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+    filter: blur(3px);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.chat-message-enter {
+  animation: chat-message-in 260ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+@keyframes float-auth {
+  0% {
+    background-position: 0% 50%;
+  }
+
+  50% {
+    background-position: 100% 50%;
+  }
+
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.auth-background {
+  background: linear-gradient(-45deg, #ffffff, #f0fdf4, #dcfce7, #ffffff);
+  background-size: 400% 400%;
+  animation: float-auth 15s ease infinite;
+}
+
+.dark .auth-background {
+  background: linear-gradient(-45deg, #0f0f0f, #181818, #1f1f1f, #0f0f0f);
+  background-size: 400% 400%;
+  animation: float-auth 15s ease infinite;
+}
+
+.glass-effects-background {
+  background: linear-gradient(120deg, #f0fdf4, #dcfce7, #86efac, #bbf7d0, #f0fdf4);
+  background-size: 400% 400%;
+  animation: float-auth 20s ease infinite;
+  border-radius: 1rem;
+  padding: 2rem;
+}
+
+.dark .glass-effects-background {
+  background: linear-gradient(120deg, #0f0f0f, #171717, #262626, #404040, #0f0f0f);
+  background-size: 400% 400%;
+  animation: float-auth 20s ease infinite;
+}
+
+@keyframes toastSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.toast-enter {
+  animation: toastSlideIn 0.3s ease-out forwards;
+}
+
+/* Limpieza: eliminar líneas y brillos no deseados en toda la app */
+.glass-liquid-deep::after,
+.glass-dialog-delete::before,
+.glass-notification-dropdown::before,
+.glass-notification-dropdown::after {
+  display: none !important;
+}
+
+/* Evitar resplandor/línea verde en página de Chats (focus-within y ring-offset) */
+[data-page="chats"] .focus-within\:shadow-\[\0_0_0_4px_rgba\(57\2c 169\2c 0\2c 0\.1\)\],
+[data-page="chats"] [class*="focus-within:shadow"] {
+  box-shadow: none !important;
+}
