@@ -114,6 +114,47 @@ export const groupRepository = {
     );
   },
 
+  async getMemberRole(groupId: string, userId: string): Promise<GroupMember['role'] | null> {
+    const [rows] = await getPool().query<RowDataPacket[]>(
+      `SELECT role FROM group_members WHERE group_id = :groupId AND user_id = :userId LIMIT 1`,
+      { groupId, userId }
+    );
+    if (rows.length === 0) return null;
+    return rows[0].role as GroupMember['role'];
+  },
+
+  async updateGroupDetails(
+    groupId: string,
+    patch: { name?: string; description?: string | null }
+  ): Promise<StudyGroup> {
+    const parts: string[] = [];
+    const params: Record<string, unknown> = { groupId };
+    if (patch.name !== undefined) {
+      parts.push('name = :name');
+      params.name = patch.name;
+    }
+    if (patch.description !== undefined) {
+      parts.push('description = :description');
+      params.description = patch.description;
+    }
+    if (parts.length === 0) {
+      const existing = await this.findById(groupId);
+      if (!existing) {
+        throw new Error('Grupo no encontrado');
+      }
+      return existing;
+    }
+    await getPool().execute<ResultSetHeader>(
+      `UPDATE study_groups SET ${parts.join(', ')} WHERE id = :groupId`,
+      params
+    );
+    const group = await this.findById(groupId);
+    if (!group) {
+      throw new Error('Grupo no encontrado después de actualizar');
+    }
+    return group;
+  },
+
   async updateIcon(groupId: string, iconUrl: string): Promise<StudyGroup> {
     await getPool().execute<ResultSetHeader>(
       `UPDATE study_groups SET icon_url = :iconUrl WHERE id = :groupId`,

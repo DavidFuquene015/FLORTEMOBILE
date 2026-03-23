@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTheme } from '../contexts/ThemeContext';
 import { getGroup, deleteGroup } from '../api/groups';
+import { getApiErrorMessage } from '../utils/apiErrorMessage';
 
 type RouteParams = { communityId: string };
 
@@ -38,8 +39,8 @@ export const CommunitySettingsScreen: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['myGroups'] });
       navigation.navigate('CommunitiesList');
     },
-    onError: (e: any) => {
-      Alert.alert('Error', e?.message ?? 'No se pudo eliminar la comunidad.');
+    onError: (e: unknown) => {
+      Alert.alert('Error', getApiErrorMessage(e, 'No se pudo eliminar la comunidad.'));
     },
   });
 

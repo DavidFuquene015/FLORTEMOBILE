@@ -381,12 +381,12 @@ export const HomeScreen: React.FC = () => {
         );
         return;
       }
+      // Expo SDK 54 / módulo nativo: espera el id en minúsculas ('images'), no el enum 'Images'.
       const opts: ImagePicker.ImagePickerOptions = {
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        mediaTypes: 'images' as unknown as ImagePicker.MediaTypeOptions,
         quality: 0.8,
         base64: true,
         allowsEditing: false,
-        // En iOS HEIC por defecto; Compatible fuerza representación legible en web.
         preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
       };
       const result = useCamera

@@ -11,6 +11,7 @@ router.get('/', groupController.list);
 router.post('/', requireAuth, groupController.create);
 router.get('/me', requireAuth, groupController.listMine);
 router.get('/:id', groupController.get);
+router.patch('/:id', requireAuth, groupController.update);
 router.post('/:id/leave', requireAuth, groupController.leave);
 router.delete('/:id', requireAuth, groupController.delete);
 

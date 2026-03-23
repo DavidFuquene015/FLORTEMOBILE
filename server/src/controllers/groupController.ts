@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { uploadBuffer } from '../services/cloudinaryService';
 import { groupService } from '../services/groupService';
-import { createGroupSchema } from '../validators/groupValidators';
+import { createGroupSchema, updateGroupSchema } from '../validators/groupValidators';
 import { AppError } from '../utils/appError';
 
 export const groupController = {
@@ -31,6 +31,15 @@ export const groupController = {
     if (!group) {
       throw new AppError('Comunidad no encontrada', 404);
     }
+    res.json({ success: true, group });
+  },
+
+  update: async (req: Request, res: Response) => {
+    const userId = req.user?.userId;
+    if (!userId) throw new AppError('Autenticación requerida', 401);
+    const { id } = req.params;
+    const data = updateGroupSchema.parse(req.body);
+    const group = await groupService.updateGroup(id, userId, data);
     res.json({ success: true, group });
   },
 

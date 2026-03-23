@@ -17,6 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../contexts/ThemeContext';
 import { EmptyState } from '../components/ui/EmptyState';
 import { listGroups, joinGroup } from '../api/groups';
+import { getApiErrorMessage } from '../utils/apiErrorMessage';
 import type { Group } from '../types/group';
 import { API_BASE_URL } from '../config/api';
 
@@ -48,8 +49,8 @@ export const ExploreCommunitiesScreen: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['exploreGroups'] });
       navigation.navigate('CommunityDetail', { communityId: groupId });
     },
-    onError: (e: any) => {
-      Alert.alert('Error', e?.message ?? 'No se pudo unir a la comunidad.');
+    onError: (e: unknown) => {
+      Alert.alert('Error', getApiErrorMessage(e, 'No se pudo unir a la comunidad.'));
     },
   });
 

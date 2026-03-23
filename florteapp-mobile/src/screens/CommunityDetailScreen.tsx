@@ -16,6 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../contexts/ThemeContext';
 import { useAuth } from '../contexts/AuthContext';
 import { getGroup, leaveGroup } from '../api/groups';
+import { getApiErrorMessage } from '../utils/apiErrorMessage';
 import { listChannels } from '../api/channels';
 import type { Group } from '../types/group';
 import type { Channel } from '../types/channel';
@@ -83,8 +84,8 @@ export const CommunityDetailScreen: React.FC = () => {
             try {
               await leaveGroup(communityId);
               navigation.goBack();
-            } catch (e: any) {
-              Alert.alert('Error', e?.message ?? 'No se pudo abandonar la comunidad.');
+            } catch (e: unknown) {
+              Alert.alert('Error', getApiErrorMessage(e, 'No se pudo abandonar la comunidad.'));
             }
           },
         },

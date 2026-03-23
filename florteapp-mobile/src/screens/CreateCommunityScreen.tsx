@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTheme } from '../contexts/ThemeContext';
 import { createGroup } from '../api/groups';
+import { getApiErrorMessage } from '../utils/apiErrorMessage';
 
 export const CreateCommunityScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
@@ -29,8 +30,8 @@ export const CreateCommunityScreen: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['myGroups'] });
       navigation.replace('CommunityDetail', { communityId: group.id, communityName: group.name });
     },
-    onError: (e: any) => {
-      Alert.alert('Error', e?.message ?? 'No se pudo crear la comunidad.');
+    onError: (e: unknown) => {
+      Alert.alert('Error', getApiErrorMessage(e, 'No se pudo crear la comunidad.'));
     },
   });
 
@@ -38,6 +39,10 @@ export const CreateCommunityScreen: React.FC = () => {
     const trimmed = name.trim();
     if (!trimmed) {
       Alert.alert('Nombre requerido', 'Escribe un nombre para la comunidad.');
+      return;
+    }
+    if (trimmed.length < 3) {
+      Alert.alert('Nombre muy corto', 'El nombre debe tener al menos 3 caracteres.');
       return;
     }
     createMutation.mutate();
@@ -73,7 +78,7 @@ export const CreateCommunityScreen: React.FC = () => {
           <TouchableOpacity
             style={[styles.createBtn, { backgroundColor: colors.accent }]}
             onPress={handleCreate}
-            disabled={!name.trim() || createMutation.isPending}
+            disabled={name.trim().length < 3 || createMutation.isPending}
           >
             {createMutation.isPending ? (
               <ActivityIndicator size="small" color="#fff" />

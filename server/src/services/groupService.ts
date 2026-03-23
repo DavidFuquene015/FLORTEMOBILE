@@ -95,5 +95,26 @@ export const groupService = {
       throw new AppError('Comunidad no encontrada', 404);
     }
     return await groupRepository.updateCover(groupId, coverUrl);
+  },
+
+  async updateGroup(
+    groupId: string,
+    userId: string,
+    patch: { name?: string; description?: string | null }
+  ): Promise<StudyGroup> {
+    const group = await groupRepository.findById(groupId);
+    if (!group) {
+      throw new AppError('Comunidad no encontrada', 404);
+    }
+    const isOwner = group.createdBy === userId;
+    const role = await groupRepository.getMemberRole(groupId, userId);
+    if (!isOwner && role !== 'admin') {
+      throw new AppError('No tienes permiso para editar esta comunidad', 403);
+    }
+    const normalized =
+      patch.description === ''
+        ? { ...patch, description: null as string | null }
+        : patch;
+    return await groupRepository.updateGroupDetails(groupId, normalized);
   }
 };

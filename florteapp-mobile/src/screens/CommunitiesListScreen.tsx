@@ -8,10 +8,12 @@ import {
   FlatList,
   ActivityIndicator,
   RefreshControl,
+  ScrollView,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
+import axios from 'axios';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../contexts/ThemeContext';
 import { listMyGroups } from '../api/groups';
@@ -27,12 +29,54 @@ function resolveIconUrl(iconUrl: string | null | undefined): string {
   return base + (iconUrl.startsWith('/') ? iconUrl : `/${iconUrl}`);
 }
 
+/** Mensaje legible cuando falla GET /groups/me (no es lo mismo que “lista vacía”). */
+function describeMyGroupsError(err: unknown): { title: string; hint: string } {
+  if (axios.isAxiosError(err)) {
+    const status = err.response?.status;
+    const data = err.response?.data as { message?: unknown } | undefined;
+    const serverMsg = typeof data?.message === 'string' ? data.message : null;
+    if (status === 401) {
+      return {
+        title: 'No se pudieron cargar tus comunidades',
+        hint:
+          'Tu sesión puede haber expirado o el token no es válido. Cierra sesión e inicia de nuevo. Si el problema continúa, pulsa Reintentar.',
+      };
+    }
+    if (status === 403) {
+      return {
+        title: 'No se pudieron cargar tus comunidades',
+        hint: serverMsg ?? 'No tienes permiso para ver este listado.',
+      };
+    }
+    if (status && status >= 500) {
+      return {
+        title: 'No se pudieron cargar tus comunidades',
+        hint: serverMsg ?? 'El servidor respondió con error. Inténtalo más tarde o pulsa Reintentar.',
+      };
+    }
+    return {
+      title: 'No se pudieron cargar tus comunidades',
+      hint: serverMsg ?? err.message ?? 'Comprueba tu conexión a internet.',
+    };
+  }
+  if (err instanceof Error) {
+    return {
+      title: 'No se pudieron cargar tus comunidades',
+      hint: err.message,
+    };
+  }
+  return {
+    title: 'No se pudieron cargar tus comunidades',
+    hint: 'Error desconocido. Comprueba la conexión.',
+  };
+}
+
 export const CommunitiesListScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const navigation = useNavigation<any>();
 
-  const { data: communities = [], isLoading, isError, refetch, isRefetching } = useQuery({
+  const { data: communities = [], isLoading, isError, error, refetch, isRefetching } = useQuery({
     queryKey: ['myGroups'],
     queryFn: listMyGroups,
   });
@@ -125,12 +169,50 @@ export const CommunitiesListScreen: React.FC = () => {
   }
 
   if (isError) {
+    const { title, hint } = describeMyGroupsError(error);
     return (
-      <View style={[styles.centered, styles.root, { backgroundColor: colors.background, paddingTop, paddingBottom }]}>
-        <Text style={[styles.errorText, { color: colors.text }]}>No se pudieron cargar las comunidades</Text>
-        <TouchableOpacity onPress={() => refetch()} style={[styles.retryBtn, { backgroundColor: colors.accentSoft }]}>
-          <Text style={[styles.retryText, { color: colors.accent }]}>Reintentar</Text>
-        </TouchableOpacity>
+      <View style={[styles.root, { backgroundColor: colors.background, paddingTop, paddingBottom }]}>
+        <ScrollView
+          contentContainerStyle={styles.errorScroll}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={[styles.emptyCard, { backgroundColor: colors.accentSoft, borderColor: colors.border }]}>
+            <View style={[styles.emptyIconWrap, { backgroundColor: colors.accent }]}>
+              <Ionicons name="cloud-offline-outline" size={40} color="#fff" />
+            </View>
+            <Text style={[styles.emptyTitle, { color: colors.text }]}>{title}</Text>
+            <Text style={[styles.emptySubtitle, { color: colors.muted }]}>{hint}</Text>
+            <Text style={[styles.errorNote, { color: colors.muted }]}>
+              Esto no significa que no existan comunidades: solo falló la petición de “mis comunidades”. Puedes explorar o crear una abajo.
+            </Text>
+            <TouchableOpacity
+              onPress={() => refetch()}
+              style={[styles.retryBtn, { backgroundColor: colors.accent, marginBottom: 16, alignSelf: 'stretch' }]}
+            >
+              <Text style={[styles.retryText, { color: '#fff' }]}>Reintentar</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.primaryButton, { backgroundColor: colors.accent }]}
+              onPress={onExplore}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.primaryButtonText}>Explorar comunidades</Text>
+            </TouchableOpacity>
+            <View style={styles.orRow}>
+              <View style={[styles.orLine, { backgroundColor: colors.border }]} />
+              <Text style={[styles.orText, { color: colors.muted }]}>o</Text>
+              <View style={[styles.orLine, { backgroundColor: colors.border }]} />
+            </View>
+            <TouchableOpacity
+              style={[styles.secondaryButton, { borderColor: colors.border }]}
+              onPress={onCreate}
+              activeOpacity={0.8}
+            >
+              <Text style={[styles.secondaryButtonText, { color: colors.text }]}>Crear mi comunidad</Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
         <BottomBackBar />
       </View>
     );
@@ -221,9 +303,11 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   centered: { justifyContent: 'center', alignItems: 'center' },
   message: { marginTop: 12, fontSize: 14 },
+  errorScroll: { flexGrow: 1, paddingHorizontal: 20, paddingBottom: 100, justifyContent: 'center' },
+  errorNote: { fontSize: 12, lineHeight: 18, textAlign: 'center', marginBottom: 16 },
   errorText: { fontSize: 15, marginBottom: 12 },
-  retryBtn: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12 },
-  retryText: { fontSize: 14, fontWeight: '600' },
+  retryBtn: { paddingHorizontal: 16, paddingVertical: 12, borderRadius: 14, alignItems: 'center' },
+  retryText: { fontSize: 15, fontWeight: '700' },
   actionsRow: { flexDirection: 'row', gap: 10, marginBottom: 8 },
   actionButton: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12 },
   actionLabel: { fontSize: 14, fontWeight: '600' },

@@ -118,6 +118,62 @@ export const initDb = async (): Promise<void> => {
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     `);
 
+        // Comunidades (grupos de estudio) — groupRepository / móvil
+        await pool.execute(`
+      CREATE TABLE IF NOT EXISTS study_groups (
+        id CHAR(36) NOT NULL PRIMARY KEY,
+        name VARCHAR(160) NOT NULL,
+        description TEXT NULL,
+        cover_image VARCHAR(255) NULL,
+        icon_url VARCHAR(255) NULL,
+        created_by CHAR(36) NOT NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    `);
+
+        await pool.execute(`
+      CREATE TABLE IF NOT EXISTS group_members (
+        group_id CHAR(36) NOT NULL,
+        user_id CHAR(36) NOT NULL,
+        role ENUM('member', 'mentor', 'admin') NOT NULL DEFAULT 'member',
+        joined_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (group_id, user_id),
+        FOREIGN KEY (group_id) REFERENCES study_groups(id) ON DELETE CASCADE,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    `);
+
+        await pool.execute(`
+      CREATE TABLE IF NOT EXISTS channels (
+        id CHAR(36) NOT NULL PRIMARY KEY,
+        community_id CHAR(36) NOT NULL,
+        name VARCHAR(100) NOT NULL,
+        description TEXT NULL,
+        type ENUM('text', 'voice') NOT NULL DEFAULT 'text',
+        position INT NOT NULL DEFAULT 0,
+        created_by CHAR(36) NOT NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (community_id) REFERENCES study_groups(id) ON DELETE CASCADE,
+        FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE CASCADE,
+        INDEX idx_community_position (community_id, position)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    `);
+
+        await pool.execute(`
+      CREATE TABLE IF NOT EXISTS channel_messages (
+        id CHAR(36) NOT NULL PRIMARY KEY,
+        channel_id CHAR(36) NOT NULL,
+        sender_id CHAR(36) NOT NULL,
+        content TEXT NOT NULL,
+        attachment_url VARCHAR(255) NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (channel_id) REFERENCES channels(id) ON DELETE CASCADE,
+        FOREIGN KEY (sender_id) REFERENCES users(id) ON DELETE CASCADE,
+        INDEX idx_channel_created (channel_id, created_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    `);
+
         // Feed Posts table
         await pool.execute(`
       CREATE TABLE IF NOT EXISTS feed_posts (

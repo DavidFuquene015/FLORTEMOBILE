@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTheme } from '../contexts/ThemeContext';
 import { createChannel } from '../api/channels';
+import { getApiErrorMessage } from '../utils/apiErrorMessage';
 
 type RouteParams = { communityId: string };
 
@@ -40,8 +41,8 @@ export const CreateChannelScreen: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['channels', communityId] });
       navigation.goBack();
     },
-    onError: (e: any) => {
-      Alert.alert('Error', e?.message ?? 'No se pudo crear el canal.');
+    onError: (e: unknown) => {
+      Alert.alert('Error', getApiErrorMessage(e, 'No se pudo crear el canal.'));
     },
   });
 
