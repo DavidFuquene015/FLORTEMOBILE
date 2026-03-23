@@ -2,7 +2,19 @@ import fs from 'fs';
 import path from 'path';
 import streamifier from 'streamifier';
 import { cloudinary, isCloudinaryEnabled } from '../config/cloudinary';
+import { requiresExternalFileStorage } from '../config/env';
 import { AppError } from '../utils/appError';
+
+/**
+ * En Railway / Docker el sistema de archivos del contenedor se recrea en cada deploy.
+ * Sin Cloudinary (u otro almacenamiento externo), las rutas /uploads/... dejan de existir.
+ */
+function rejectEphemeralUploadInProduction(): never {
+  throw new AppError(
+    'Falta configurar almacenamiento de archivos en el servidor. En Railway → Variables añade CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY y CLOUDINARY_API_SECRET (cuenta gratis en cloudinary.com). Sin eso las imágenes se guardan en el disco del contenedor y se pierden al actualizar el servicio.',
+    503
+  );
+}
 
 const FOLDER_PREFIX = 'florteapp';
 
@@ -48,6 +60,9 @@ export const uploadDataUrl = async (
       throw new AppError(`Error al subir: ${msg}`, 502);
     }
   }
+  if (requiresExternalFileStorage()) {
+    rejectEphemeralUploadInProduction();
+  }
   // Fallback local (solo desarrollo): guardar en disco
   const match = dataUrl.match(/^data:(.*?);base64,(.+)$/);
   if (!match) throw new AppError('Formato de archivo invalido', 400);
@@ -86,6 +101,9 @@ export const uploadBuffer = async (
       );
       streamifier.createReadStream(buffer).pipe(stream);
     });
+  }
+  if (requiresExternalFileStorage()) {
+    rejectEphemeralUploadInProduction();
   }
   // Fallback local: guardar en disco
   const ext = options?.mimetype?.split('/')[1] || 'bin';

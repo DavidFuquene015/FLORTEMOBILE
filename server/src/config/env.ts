@@ -48,6 +48,14 @@ const parseClientUrls = (): string | string[] => {
   return toOrigin(raw);
 };
 
+/** True cuando el proceso corre en un contenedor sin disco persistente (p. ej. Railway). */
+export const requiresExternalFileStorage = (): boolean => {
+  const nodeEnv = (process.env.NODE_ENV ?? 'development').toLowerCase();
+  const railwayEnv = (process.env.RAILWAY_ENVIRONMENT ?? '').toLowerCase();
+  const onRailwayPublicService = Boolean(process.env.RAILWAY_PUBLIC_DOMAIN?.trim());
+  return nodeEnv === 'production' || railwayEnv === 'production' || onRailwayPublicService;
+};
+
 export const env = {
   nodeEnv: process.env.NODE_ENV ?? 'development',
   port: parseInt(process.env.PORT ?? '4000', 10),
