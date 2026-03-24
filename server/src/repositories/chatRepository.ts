@@ -1,7 +1,13 @@
 import crypto from 'crypto';
 import { ResultSetHeader, RowDataPacket } from 'mysql2';
 import { getConnection, getPool } from '../config/database';
-import { Chat, CreateChatInput, CreateMessageInput, Message } from '../types/chat';
+import {
+  Chat,
+  CreateChatInput,
+  CreateMessageInput,
+  Message,
+  MessageReplyPreview
+} from '../types/chat';
 
 const mapChat = (row: RowDataPacket): Chat => ({
   id: row.id,
@@ -11,28 +17,45 @@ const mapChat = (row: RowDataPacket): Chat => ({
   createdAt: row.created_at
 });
 
-const mapMessage = (row: RowDataPacket): Message => {
-  const replyTo =
-    row.reply_id != null
-      ? {
-          id: row.reply_id as string,
-          senderId: row.reply_sender_id as string,
-          content: (row.reply_content as string) ?? '',
-          attachmentUrl: (row.reply_attachment_url as string | null) ?? null
-        }
-      : null;
-  return {
-    id: row.id,
-    chatId: row.chat_id,
-    senderId: row.sender_id,
-    content: row.content ?? '',
-    attachmentUrl: row.attachment_url,
-    sharedPostId: row.shared_post_id ?? null,
-    replyToMessageId: row.reply_to_message_id ?? null,
-    replyTo,
-    createdAt: row.created_at
-  };
-};
+/** Fila de `messages` sin JOIN: evita errores SQL si aún no existe `reply_to_message_id`. */
+const mapMessageBase = (row: RowDataPacket): Message => ({
+  id: row.id,
+  chatId: row.chat_id,
+  senderId: row.sender_id,
+  content: row.content ?? '',
+  attachmentUrl: row.attachment_url,
+  sharedPostId: row.shared_post_id ?? null,
+  replyToMessageId: row.reply_to_message_id ?? null,
+  replyTo: null,
+  createdAt: row.created_at
+});
+
+async function attachReplyPreviews(messages: Message[]): Promise<Message[]> {
+  const ids = [
+    ...new Set(messages.map((m) => m.replyToMessageId).filter((x): x is string => Boolean(x)))
+  ];
+  if (ids.length === 0) return messages;
+
+  const placeholders = ids.map(() => '?').join(',');
+  const [rows] = await getPool().query<RowDataPacket[]>(
+    `SELECT id, sender_id, content, attachment_url FROM messages WHERE id IN (${placeholders})`,
+    ids
+  );
+  const previewMap = new Map<string, MessageReplyPreview>();
+  for (const row of rows) {
+    previewMap.set(row.id as string, {
+      id: row.id as string,
+      senderId: row.sender_id as string,
+      content: (row.content as string) ?? '',
+      attachmentUrl: (row.attachment_url as string | null) ?? null
+    });
+  }
+
+  return messages.map((m) => ({
+    ...m,
+    replyTo: m.replyToMessageId ? previewMap.get(m.replyToMessageId) ?? null : null
+  }));
+}
 
 export const chatRepository = {
   async findDirectChatBetween(userA: string, userB: string): Promise<Chat | null> {
@@ -137,19 +160,37 @@ export const chatRepository = {
 
   async createMessage(input: CreateMessageInput): Promise<Message> {
     const id = crypto.randomUUID();
-    const [result] = await getPool().execute<ResultSetHeader>(
-      `INSERT INTO messages (id, chat_id, sender_id, content, attachment_url, shared_post_id, reply_to_message_id)
-       VALUES (:id, :chatId, :senderId, :content, :attachmentUrl, :sharedPostId, :replyToMessageId)`,
-      {
-        id,
-        chatId: input.chatId,
-        senderId: input.senderId,
-        content: input.content,
-        attachmentUrl: input.attachmentUrl ?? null,
-        sharedPostId: input.sharedPostId ?? null,
-        replyToMessageId: input.replyToMessageId ?? null
-      }
-    );
+    const replyId = input.replyToMessageId ?? null;
+
+    let result: ResultSetHeader;
+    if (replyId) {
+      [result] = await getPool().execute<ResultSetHeader>(
+        `INSERT INTO messages (id, chat_id, sender_id, content, attachment_url, shared_post_id, reply_to_message_id)
+         VALUES (:id, :chatId, :senderId, :content, :attachmentUrl, :sharedPostId, :replyToMessageId)`,
+        {
+          id,
+          chatId: input.chatId,
+          senderId: input.senderId,
+          content: input.content,
+          attachmentUrl: input.attachmentUrl ?? null,
+          sharedPostId: input.sharedPostId ?? null,
+          replyToMessageId: replyId
+        }
+      );
+    } else {
+      [result] = await getPool().execute<ResultSetHeader>(
+        `INSERT INTO messages (id, chat_id, sender_id, content, attachment_url, shared_post_id)
+         VALUES (:id, :chatId, :senderId, :content, :attachmentUrl, :sharedPostId)`,
+        {
+          id,
+          chatId: input.chatId,
+          senderId: input.senderId,
+          content: input.content,
+          attachmentUrl: input.attachmentUrl ?? null,
+          sharedPostId: input.sharedPostId ?? null
+        }
+      );
+    }
 
     if (result.affectedRows !== 1) {
       throw new Error('No fue posible crear el mensaje');
@@ -162,40 +203,31 @@ export const chatRepository = {
     if (rows.length === 0) {
       throw new Error('Mensaje no encontrado después de crearlo');
     }
-    return mapMessage(rows[0]);
+    const created = mapMessageBase(rows[0]);
+    const [withReply] = await attachReplyPreviews([created]);
+    return withReply;
   },
 
   async getMessages(chatId: string, limit = 50): Promise<Message[]> {
     const [rows] = await getPool().query<RowDataPacket[]>(
-      `SELECT m.*,
-         r.id AS reply_id,
-         r.sender_id AS reply_sender_id,
-         r.content AS reply_content,
-         r.attachment_url AS reply_attachment_url
-       FROM messages m
-       LEFT JOIN messages r ON r.id = m.reply_to_message_id
-       WHERE m.chat_id = :chatId
-       ORDER BY m.created_at DESC
+      `SELECT * FROM messages
+       WHERE chat_id = :chatId
+       ORDER BY created_at DESC
        LIMIT :limit`,
       { chatId, limit }
     );
-    return rows.map(mapMessage).reverse();
+    const ordered = rows.map(mapMessageBase).reverse();
+    return attachReplyPreviews(ordered);
   },
 
   async findMessageById(messageId: string): Promise<Message | null> {
     const [rows] = await getPool().query<RowDataPacket[]>(
-      `SELECT m.*,
-         r.id AS reply_id,
-         r.sender_id AS reply_sender_id,
-         r.content AS reply_content,
-         r.attachment_url AS reply_attachment_url
-       FROM messages m
-       LEFT JOIN messages r ON r.id = m.reply_to_message_id
-       WHERE m.id = :messageId LIMIT 1`,
+      'SELECT * FROM messages WHERE id = :messageId LIMIT 1',
       { messageId }
     );
     if (rows.length === 0) return null;
-    return mapMessage(rows[0]);
+    const [m] = await attachReplyPreviews([mapMessageBase(rows[0])]);
+    return m;
   },
 
   async deleteMessage(messageId: string): Promise<void> {
