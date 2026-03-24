@@ -1,4 +1,4 @@
-import React, { useCallback, useState, type ComponentProps } from 'react';
+import React, { useCallback, useMemo, useState, type ComponentProps } from 'react';
 import {
   View,
   Text,
@@ -14,6 +14,9 @@ import {
   Dimensions,
   FlatList,
   Linking,
+  Platform,
+  KeyboardAvoidingView,
+  InteractionManager,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -33,6 +36,7 @@ import type { Project, ProjectStatus } from '../types/project';
 import type { UpdateProfilePayload } from '../types/profile';
 import type { ThemeColors } from '../theme/colors';
 import { buildProfileSocialItems, normalizeUrlForApi } from '../utils/profileSocialLinks';
+import { getApiErrorMessage } from '../utils/apiErrorMessage';
 
 const HEADER_HEIGHT = 60;
 
@@ -178,6 +182,7 @@ export const ProfileScreen: React.FC = () => {
   const [editContactEmail, setEditContactEmail] = useState('');
   const [activeTab, setActiveTab] = useState<TabType>('posts');
   const [friendsModalVisible, setFriendsModalVisible] = useState(false);
+  const [avatarMenuVisible, setAvatarMenuVisible] = useState(false);
   const navigation = useNavigation<any>();
 
   const { data: profile, isLoading: loadingProfile, isRefetching, refetch: refetchProfile } = useQuery({
@@ -219,10 +224,14 @@ export const ProfileScreen: React.FC = () => {
   });
 
   const updateAvatarMutation = useMutation({
-    mutationFn: (uri: string) => updateAvatar(uri),
+    mutationFn: (p: { uri: string; mimeType: string; fileName: string }) =>
+      updateAvatar(p.uri, p.mimeType, p.fileName),
     onSuccess: (updated) => {
       queryClient.invalidateQueries({ queryKey: ['profile'] });
       updateUser({ avatarUrl: updated.avatarUrl ?? undefined });
+    },
+    onError: (e: unknown) => {
+      Alert.alert('Error', getApiErrorMessage(e, 'No se pudo subir la foto. Intenta de nuevo.'));
     },
   });
 
@@ -323,21 +332,80 @@ export const ProfileScreen: React.FC = () => {
     updateProfileMutation,
   ]);
 
-  const handleChangePhoto = useCallback(async () => {
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (status !== 'granted') {
-      Alert.alert('Permiso', 'Se necesita acceso a la galería para cambiar la foto.');
-      return;
+  /** Mismas opciones que el feed: iOS necesita `Compatible` para que el picker abra bien con fotos recientes (HEIC, etc.). */
+  const avatarPickerOptions = useMemo<ImagePicker.ImagePickerOptions>(
+    () => ({
+      mediaTypes: 'images' as unknown as ImagePicker.MediaTypeOptions,
+      quality: 0.85,
+      allowsEditing: false,
+      preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
+    }),
+    [],
+  );
+
+  const mediaLibraryAllowed = (status: string) => status === 'granted' || status === 'limited';
+
+  const pickAvatarFromLibrary = useCallback(async () => {
+    try {
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!mediaLibraryAllowed(status)) {
+        Alert.alert(
+          'Permiso',
+          'Se necesita acceso a la galería para cambiar la foto. Actívalo en Ajustes del dispositivo.',
+        );
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync(avatarPickerOptions);
+      if (result.canceled || !result.assets?.[0]?.uri) return;
+      const asset = result.assets[0];
+      let mime = asset.mimeType ?? 'image/jpeg';
+      if (mime === 'image/heic' || mime === 'image/heif') mime = 'image/jpeg';
+      const fileName = asset.fileName ?? `avatar_${Date.now()}.jpg`;
+      updateAvatarMutation.mutate({ uri: asset.uri, mimeType: mime, fileName });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      Alert.alert('Galería', msg || 'No se pudo abrir la galería.');
     }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: 'images' as any,
-      quality: 0.8,
-      allowsEditing: true,
-      aspect: [1, 1],
-    });
-    if (result.canceled || !result.assets?.[0]?.uri) return;
-    updateAvatarMutation.mutate(result.assets[0].uri);
-  }, [updateAvatarMutation]);
+  }, [updateAvatarMutation, avatarPickerOptions]);
+
+  const pickAvatarFromCamera = useCallback(async () => {
+    try {
+      const { status } = await ImagePicker.requestCameraPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert(
+          'Permiso',
+          'Se necesita acceso a la cámara. Actívalo en Ajustes del dispositivo.',
+        );
+        return;
+      }
+      const result = await ImagePicker.launchCameraAsync(avatarPickerOptions);
+      if (result.canceled || !result.assets?.[0]?.uri) return;
+      const asset = result.assets[0];
+      let mime = asset.mimeType ?? 'image/jpeg';
+      if (mime === 'image/heic' || mime === 'image/heif') mime = 'image/jpeg';
+      const fileName = asset.fileName ?? `avatar_${Date.now()}.jpg`;
+      updateAvatarMutation.mutate({ uri: asset.uri, mimeType: mime, fileName });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      Alert.alert('Cámara', msg || 'No se pudo abrir la cámara.');
+    }
+  }, [updateAvatarMutation, avatarPickerOptions]);
+
+  /** Tras cerrar un Modal, iOS no puede presentar el picker al instante; hay que diferir (igual patrón que HomeScreen con Alert). */
+  const scheduleAvatarPick = useCallback(
+    (mode: 'library' | 'camera') => {
+      setAvatarMenuVisible(false);
+      InteractionManager.runAfterInteractions(() => {
+        const delay = Platform.OS === 'ios' ? 500 : 200;
+        setTimeout(() => {
+          void (mode === 'library' ? pickAvatarFromLibrary() : pickAvatarFromCamera());
+        }, delay);
+      });
+    },
+    [pickAvatarFromLibrary, pickAvatarFromCamera],
+  );
+
+  const openAvatarMenu = useCallback(() => setAvatarMenuVisible(true), []);
 
   const handleOpenProjectModal = useCallback(() => {
     setProjectModalVisible(true);
@@ -397,7 +465,7 @@ export const ProfileScreen: React.FC = () => {
       >
         {/* Instagram-style: row = avatar + stats */}
         <View style={styles.topRow}>
-          <TouchableOpacity onPress={handleChangePhoto} style={styles.avatarWrap} activeOpacity={0.9}>
+          <TouchableOpacity onPress={openAvatarMenu} style={styles.avatarWrap} activeOpacity={0.9}>
             {avatarUrl ? (
               <Image source={{ uri: resolveAssetUrl(avatarUrl) }} style={styles.avatar} />
             ) : (
@@ -580,7 +648,7 @@ export const ProfileScreen: React.FC = () => {
 
       {/* Modal crear proyecto */}
       <Modal visible={projectModalVisible} transparent animationType="slide">
-        <View style={[styles.modalOverlay, { backgroundColor: colors.background }]}>
+        <View style={[styles.modalOverlay, { backgroundColor: colors.background, paddingTop: Math.max(insets.top, 12) }]}>
           <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
             <Text style={[styles.modalTitle, { color: colors.text }]}>Nuevo proyecto</Text>
             <TouchableOpacity
@@ -727,15 +795,74 @@ export const ProfileScreen: React.FC = () => {
         </View>
       </Modal>
 
-      <Modal visible={editVisible} transparent animationType="slide">
-        <View style={[styles.modalOverlay, { backgroundColor: colors.background }]}>
-          <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
-            <Text style={[styles.modalTitle, { color: colors.text }]}>Editar perfil</Text>
-            <TouchableOpacity onPress={() => setEditVisible(false)} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
-              <Text style={[styles.modalClose, { color: colors.accent }]}>Cerrar</Text>
+      <Modal
+        visible={avatarMenuVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setAvatarMenuVisible(false)}
+      >
+        <View style={styles.avatarPickerRoot}>
+          <TouchableOpacity
+            style={styles.avatarPickerBackdrop}
+            activeOpacity={1}
+            onPress={() => setAvatarMenuVisible(false)}
+          />
+          <View
+            style={[
+              styles.avatarPickerSheet,
+              { backgroundColor: colors.background, borderTopColor: colors.border, paddingBottom: Math.max(insets.bottom, 12) },
+            ]}
+          >
+            <Text style={[styles.avatarPickerTitle, { color: colors.muted }]}>Foto de perfil</Text>
+            <TouchableOpacity
+              style={[styles.avatarPickerRow, { borderBottomColor: colors.border }]}
+              onPress={() => scheduleAvatarPick('library')}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="images-outline" size={22} color={colors.accent} style={styles.avatarPickerIcon} />
+              <Text style={[styles.avatarPickerRowText, { color: colors.text }]}>Elegir de la galería</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.avatarPickerRow, { borderBottomColor: colors.border }]}
+              onPress={() => scheduleAvatarPick('camera')}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="camera-outline" size={22} color={colors.accent} style={styles.avatarPickerIcon} />
+              <Text style={[styles.avatarPickerRowText, { color: colors.text }]}>Tomar foto</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.avatarPickerCancel}
+              onPress={() => setAvatarMenuVisible(false)}
+              activeOpacity={0.7}
+            >
+              <Text style={[styles.avatarPickerCancelText, { color: colors.muted }]}>Cancelar</Text>
             </TouchableOpacity>
           </View>
-          <ScrollView style={styles.modalBody} contentContainerStyle={styles.modalBodyContent} keyboardShouldPersistTaps="handled">
+        </View>
+      </Modal>
+
+      <Modal visible={editVisible} transparent animationType="slide">
+        <KeyboardAvoidingView
+          style={styles.modalKeyboardWrap}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <View
+            style={[
+              styles.modalOverlay,
+              { backgroundColor: colors.background, paddingTop: Math.max(insets.top, 12) },
+            ]}
+          >
+            <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
+              <Text style={[styles.modalTitle, { color: colors.text }]}>Editar perfil</Text>
+              <TouchableOpacity onPress={() => setEditVisible(false)} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+                <Text style={[styles.modalClose, { color: colors.accent }]}>Cerrar</Text>
+              </TouchableOpacity>
+            </View>
+            <ScrollView
+              style={styles.modalBody}
+              contentContainerStyle={styles.modalBodyContent}
+              keyboardShouldPersistTaps="handled"
+            >
             <Text style={[styles.fieldLabel, { color: colors.muted }]}>Nombre</Text>
             <TextInput
               style={[styles.input, { color: colors.text, borderColor: colors.border }]}
@@ -839,17 +966,29 @@ export const ProfileScreen: React.FC = () => {
               autoCapitalize="none"
               keyboardType="email-address"
             />
-            <TouchableOpacity
-              onPress={handleSaveEdit}
-              disabled={updateProfileMutation.isPending}
-              style={[styles.saveBtn, { backgroundColor: colors.accent }, updateProfileMutation.isPending && styles.saveBtnDisabled]}
-            >
-              <Text style={styles.saveBtnText}>
-                {updateProfileMutation.isPending ? 'Guardando…' : 'Guardar'}
-              </Text>
-            </TouchableOpacity>
           </ScrollView>
-        </View>
+            <View
+              style={[
+                styles.modalFooter,
+                { borderTopColor: colors.border, backgroundColor: colors.background, paddingBottom: Math.max(insets.bottom, 12) },
+              ]}
+            >
+              <TouchableOpacity
+                onPress={handleSaveEdit}
+                disabled={updateProfileMutation.isPending}
+                style={[
+                  styles.saveBtn,
+                  { backgroundColor: colors.accent, marginTop: 0 },
+                  updateProfileMutation.isPending && styles.saveBtnDisabled,
+                ]}
+              >
+                <Text style={styles.saveBtnText}>
+                  {updateProfileMutation.isPending ? 'Guardando…' : 'Guardar cambios'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       <Modal visible={friendsModalVisible} animationType="slide" transparent>
@@ -1180,7 +1319,41 @@ const styles = StyleSheet.create({
   friendRowInitials: { fontSize: 16, fontWeight: '700' },
   friendRowName: { flex: 1, fontSize: 16, fontWeight: '500' },
   friendRowChevron: { fontSize: 20, marginLeft: 8 },
-  modalOverlay: { flex: 1, paddingTop: 56 },
+  avatarPickerRoot: { flex: 1 },
+  avatarPickerBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+  },
+  avatarPickerSheet: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    paddingTop: 10,
+  },
+  avatarPickerTitle: {
+    fontSize: 13,
+    fontWeight: '600',
+    textAlign: 'center',
+    marginBottom: 4,
+  },
+  avatarPickerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 16,
+    paddingHorizontal: 18,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  avatarPickerIcon: { marginRight: 14, width: 28 },
+  avatarPickerRowText: { fontSize: 16, fontWeight: '500' },
+  avatarPickerCancel: { paddingVertical: 14, alignItems: 'center' },
+  avatarPickerCancelText: { fontSize: 16, fontWeight: '600' },
+  modalKeyboardWrap: { flex: 1 },
+  modalOverlay: { flex: 1 },
+  modalFooter: {
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -1192,7 +1365,7 @@ const styles = StyleSheet.create({
   modalTitle: { fontSize: 18, fontWeight: '700' },
   modalClose: { fontSize: 16, fontWeight: '600' },
   modalBody: { flex: 1 },
-  modalBodyContent: { padding: 20, paddingBottom: 40 },
+  modalBodyContent: { padding: 20, paddingBottom: 28 },
   projectModalBanner: {
     flexDirection: 'row',
     alignItems: 'center',

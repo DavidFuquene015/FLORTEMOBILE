@@ -9,11 +9,18 @@ export const avatarUpload = multer({
     fileSize: 5 * 1024 * 1024 // 5MB
   },
   fileFilter: (_req, file, cb) => {
-    if (!file.mimetype.startsWith('image/')) {
-      cb(new Error('Solo se permiten imágenes'));
+    const mt = (file.mimetype || '').toLowerCase();
+    const on = (file.originalname || '').toLowerCase();
+    if (mt.startsWith('image/')) {
+      cb(null, true);
       return;
     }
-    cb(null, true);
+    // Android / React Native a veces envían application/octet-stream u otro tipo aunque sea imagen.
+    if (/\.(jpe?g|png|gif|webp|heic|heif)$/i.test(on)) {
+      cb(null, true);
+      return;
+    }
+    cb(new Error('Solo se permiten imágenes'));
   }
 });
 

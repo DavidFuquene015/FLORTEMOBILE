@@ -34,13 +34,13 @@ export const profileController = {
     }
 
     const file = req.file;
-    let avatarUrl: string | null = null;
-    if (file?.buffer) {
-      avatarUrl = await uploadBuffer(file.buffer, 'avatars', {
-        mimetype: file.mimetype,
-        filename: file.originalname
-      });
+    if (!file?.buffer?.length) {
+      throw new AppError('No se recibió ninguna imagen. Vuelve a elegir la foto.', 400);
     }
+    const avatarUrl = await uploadBuffer(file.buffer, 'avatars', {
+      mimetype: file.mimetype,
+      filename: file.originalname
+    });
     const profile = await profileService.updateAvatar(userId, avatarUrl);
     res.json({ success: true, profile });
   },
