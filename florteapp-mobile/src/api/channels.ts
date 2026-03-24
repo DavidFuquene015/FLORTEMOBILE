@@ -1,4 +1,4 @@
-import { api } from './client';
+import { api, postFormData } from './client';
 import type {
   Channel,
   ChannelMessage,
@@ -76,4 +76,22 @@ export async function createChannelMessage(
 
 export async function deleteChannelMessage(messageId: string): Promise<void> {
   await api.delete(`/groups/channels/messages/${messageId}`);
+}
+
+export async function uploadChannelAttachment(
+  channelId: string,
+  uri: string,
+  mimeType: string,
+  fileName: string
+): Promise<string> {
+  const data = await postFormData<{ success: boolean; url?: string }>(
+    `/groups/channels/${channelId}/messages/attachment`,
+    () => {
+      const fd = new FormData();
+      fd.append('file', { uri, type: mimeType, name: fileName } as any);
+      return fd;
+    }
+  );
+  if (!data?.url) throw new Error('No se obtuvo URL del adjunto');
+  return data.url;
 }

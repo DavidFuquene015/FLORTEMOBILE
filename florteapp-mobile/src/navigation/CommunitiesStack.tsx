@@ -8,6 +8,7 @@ import { ExploreCommunitiesScreen } from '../screens/ExploreCommunitiesScreen';
 import { CreateCommunityScreen } from '../screens/CreateCommunityScreen';
 import { CreateChannelScreen } from '../screens/CreateChannelScreen';
 import { CommunitySettingsScreen } from '../screens/CommunitySettingsScreen';
+import { CommunityMembersScreen } from '../screens/CommunityMembersScreen';
 
 export type CommunitiesStackParamList = {
   CommunitiesList: undefined;
@@ -17,6 +18,7 @@ export type CommunitiesStackParamList = {
   ChannelChat: { communityId: string; communityName?: string; channelId: string; channelName?: string };
   CreateChannel: { communityId: string };
   CommunitySettings: { communityId: string };
+  CommunityMembers: { communityId: string; communityName?: string };
 };
 
 const Stack = createNativeStackNavigator<CommunitiesStackParamList>();
@@ -69,6 +71,11 @@ export const CommunitiesStack: React.FC = () => {
         name="CommunitySettings"
         component={CommunitySettingsScreen}
         options={{ title: 'Ajustes' }}
+      />
+      <Stack.Screen
+        name="CommunityMembers"
+        component={CommunityMembersScreen}
+        options={{ title: 'Miembros' }}
       />
     </Stack.Navigator>
   );

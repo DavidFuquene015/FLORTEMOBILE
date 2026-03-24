@@ -1,3 +1,14 @@
+export type GroupMemberRole = 'member' | 'mentor' | 'admin';
+
+export interface GroupMemberProfile {
+  userId: string;
+  firstName: string;
+  lastName: string;
+  avatarUrl: string | null;
+  role: GroupMemberRole;
+  joinedAt: string;
+}
+
 export interface Group {
   id: string;
   name: string;

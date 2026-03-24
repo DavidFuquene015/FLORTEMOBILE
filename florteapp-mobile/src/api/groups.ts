@@ -1,5 +1,5 @@
-import { api } from './client';
-import type { Group, CreateGroupPayload } from '../types/group';
+import { api, postFormData } from './client';
+import type { Group, CreateGroupPayload, GroupMemberProfile } from '../types/group';
 
 interface ListGroupsResponse {
   success: boolean;
@@ -54,17 +54,44 @@ export async function deleteGroup(groupId: string, password: string): Promise<vo
   await api.delete(`/groups/${groupId}`, { data: { password } });
 }
 
-export async function uploadGroupIcon(groupId: string, uri: string): Promise<Group> {
-  const formData = new FormData();
-  const name = uri.split('/').pop() ?? 'image.jpg';
-  formData.append('icon', {
-    uri,
-    name,
-    type: 'image/jpeg',
-  } as any);
-  const { data } = await api.post<GroupResponse>(`/groups/${groupId}/icon`, formData, {
-    headers: { 'Content-Type': 'multipart/form-data' },
+interface ListMembersResponse {
+  success: boolean;
+  members: GroupMemberProfile[];
+}
+
+export async function listGroupMembers(groupId: string): Promise<GroupMemberProfile[]> {
+  const { data } = await api.get<ListMembersResponse>(`/groups/${groupId}/members`);
+  return Array.isArray(data?.members) ? data.members : [];
+}
+
+function guessImageMime(uri: string): string {
+  const lower = uri.toLowerCase();
+  if (lower.endsWith('.png')) return 'image/png';
+  if (lower.endsWith('.webp')) return 'image/webp';
+  if (lower.endsWith('.gif')) return 'image/gif';
+  return 'image/jpeg';
+}
+
+export async function uploadGroupIcon(groupId: string, uri: string, mimeType?: string): Promise<Group> {
+  const name = uri.split('/').pop()?.split('?')[0] ?? 'icon.jpg';
+  const type = mimeType ?? guessImageMime(uri);
+  const data = await postFormData<GroupResponse>(`/groups/${groupId}/icon`, () => {
+    const formData = new FormData();
+    formData.append('icon', { uri, name, type } as any);
+    return formData;
   });
   if (!data?.group) throw new Error('No se pudo subir el icono');
+  return data.group;
+}
+
+export async function uploadGroupCover(groupId: string, uri: string, mimeType?: string): Promise<Group> {
+  const name = uri.split('/').pop()?.split('?')[0] ?? 'cover.jpg';
+  const type = mimeType ?? guessImageMime(uri);
+  const data = await postFormData<GroupResponse>(`/groups/${groupId}/cover`, () => {
+    const formData = new FormData();
+    formData.append('cover', { uri, name, type } as any);
+    return formData;
+  });
+  if (!data?.group) throw new Error('No se pudo subir la portada');
   return data.group;
 }

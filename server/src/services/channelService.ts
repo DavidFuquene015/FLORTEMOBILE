@@ -1,7 +1,24 @@
+import type { Express } from 'express';
 import { channelRepository } from '../repositories/channelRepository';
 import { groupRepository } from '../repositories/groupRepository';
 import { AppError } from '../utils/appError';
 import { Channel, ChannelMessage, CreateChannelInput, CreateChannelMessageInput } from '../types/channel';
+import { uploadBuffer } from './cloudinaryService';
+
+async function requireChannelMember(channelId: string, userId: string): Promise<void> {
+  const channel = await channelRepository.findById(channelId);
+  if (!channel) {
+    throw new AppError('Canal no encontrado', 404);
+  }
+  const group = await groupRepository.findById(channel.communityId);
+  if (!group) {
+    throw new AppError('Comunidad no encontrada', 404);
+  }
+  const role = await groupRepository.getMemberRole(channel.communityId, userId);
+  if (!role && group.createdBy !== userId) {
+    throw new AppError('No eres miembro de esta comunidad', 403);
+  }
+}
 
 export const channelService = {
   async createChannel(input: CreateChannelInput): Promise<Channel> {
@@ -41,7 +58,19 @@ export const channelService = {
     await channelRepository.deleteChannel(id);
   },
 
+  async uploadAttachment(channelId: string, userId: string, file: Express.Multer.File): Promise<string> {
+    await requireChannelMember(channelId, userId);
+    if (!file.buffer?.length) {
+      throw new AppError('Archivo vacío', 400);
+    }
+    return uploadBuffer(file.buffer, 'channels', {
+      mimetype: file.mimetype,
+      filename: file.originalname
+    });
+  },
+
   async createMessage(input: CreateChannelMessageInput): Promise<ChannelMessage> {
+    await requireChannelMember(input.channelId, input.senderId);
     if (!input.content?.trim() && !input.attachmentUrl) {
       throw new AppError('El mensaje debe tener contenido o un archivo adjunto', 400);
     }
@@ -51,23 +80,24 @@ export const channelService = {
       attachmentUrl = await uploadDataUrl(attachmentUrl, 'channels') ?? attachmentUrl;
     }
 
-    // Verificar que el canal existe
-    const channel = await channelRepository.findById(input.channelId);
-    if (!channel) {
-      throw new AppError('Canal no encontrado', 404);
-    }
-
     return await channelRepository.createMessage({
       ...input,
       attachmentUrl: attachmentUrl ?? input.attachmentUrl
     });
   },
 
-  async listMessages(channelId: string, limit: number = 100, offset: number = 0): Promise<ChannelMessage[]> {
-    // Verificar que el canal existe
+  async listMessages(
+    channelId: string,
+    viewerId: string | undefined,
+    limit: number = 100,
+    offset: number = 0
+  ): Promise<ChannelMessage[]> {
     const channel = await channelRepository.findById(channelId);
     if (!channel) {
       throw new AppError('Canal no encontrado', 404);
+    }
+    if (viewerId) {
+      await requireChannelMember(channelId, viewerId);
     }
 
     return await channelRepository.listMessages(channelId, limit, offset);

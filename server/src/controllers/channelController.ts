@@ -12,12 +12,14 @@ const createChannelSchema = z.object({
 });
 
 const dataUrlSchema = z.string().refine((v) => v.startsWith('data:'), 'Debe ser data URL');
-const createMessageSchema = z.object({
-  content: z.string().min(1).optional(),
-  attachmentUrl: z.union([z.string().url(), dataUrlSchema]).optional()
-}).refine(data => data.content || data.attachmentUrl, {
-  message: 'El mensaje debe tener contenido o un archivo adjunto'
-});
+const createMessageSchema = z
+  .object({
+    content: z.string().max(2000).optional(),
+    attachmentUrl: z.union([z.string().url(), dataUrlSchema]).optional()
+  })
+  .refine((data) => (data.content?.trim().length ?? 0) > 0 || Boolean(data.attachmentUrl), {
+    message: 'El mensaje debe tener texto o un archivo adjunto'
+  });
 
 export const channelController = {
   create: async (req: Request, res: Response) => {
@@ -56,6 +58,18 @@ export const channelController = {
     res.json({ success: true });
   },
 
+  uploadAttachment: async (req: Request, res: Response) => {
+    const userId = req.user?.userId;
+    if (!userId) throw new AppError('Autenticación requerida', 401);
+    const { channelId } = req.params;
+    const file = req.file;
+    if (!file?.buffer?.length) {
+      throw new AppError('No se recibió ningún archivo', 400);
+    }
+    const url = await channelService.uploadAttachment(channelId, userId, file);
+    res.json({ success: true, url });
+  },
+
   createMessage: async (req: Request, res: Response) => {
     const userId = req.user?.userId;
     if (!userId) throw new AppError('Autenticación requerida', 401);
@@ -66,7 +80,8 @@ export const channelController = {
     const message = await channelService.createMessage({
       channelId,
       senderId: userId,
-      ...data
+      content: data.content?.trim() || '',
+      attachmentUrl: data.attachmentUrl
     });
     res.status(201).json({ success: true, message });
   },
@@ -75,8 +90,9 @@ export const channelController = {
     const { channelId } = req.params;
     const limit = req.query.limit ? parseInt(req.query.limit as string, 10) : 100;
     const offset = req.query.offset ? parseInt(req.query.offset as string, 10) : 0;
+    const viewerId = req.user?.userId;
 
-    const messages = await channelService.listMessages(channelId, limit, offset);
+    const messages = await channelService.listMessages(channelId, viewerId, limit, offset);
     res.json({ success: true, messages });
   },
 

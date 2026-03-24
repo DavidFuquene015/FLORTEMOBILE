@@ -149,4 +149,47 @@ export async function putFormData<T>(relativePath: string, buildFormData: () => 
   return body as T;
 }
 
+/** POST multipart con `fetch` (mismo motivo que `putFormData` en Android). */
+export async function postFormData<T>(relativePath: string, buildFormData: () => FormData): Promise<T> {
+  const base = API_BASE_URL.replace(/\/$/, '');
+  const path = relativePath.startsWith('/') ? relativePath : `/${relativePath}`;
+  const url = `${base}${path}`;
+
+  const doFetch = (auth: string | null): Promise<Response> => {
+    const headers: Record<string, string> = {};
+    if (auth) headers.Authorization = authHeaderFromToken(auth);
+    return fetch(url, { method: 'POST', headers, body: buildFormData() });
+  };
+
+  let token = await AsyncStorage.getItem('accessToken');
+  let res = await doFetch(token);
+  if (res.status === 401) {
+    const newToken = await refreshAccessToken();
+    if (newToken) res = await doFetch(newToken);
+  }
+
+  const text = await res.text();
+  let body: unknown = {};
+  if (text) {
+    try {
+      body = JSON.parse(text);
+    } catch {
+      body = { message: text.slice(0, 200) };
+    }
+  }
+  if (!res.ok) {
+    const msg =
+      typeof body === 'object' &&
+      body !== null &&
+      'message' in body &&
+      typeof (body as { message: unknown }).message === 'string'
+        ? (body as { message: string }).message
+        : `Error ${res.status}`;
+    const err = new Error(msg) as Error & { response?: { status: number; data: unknown } };
+    err.response = { status: res.status, data: body };
+    throw err;
+  }
+  return body as T;
+}
+
 export { api };

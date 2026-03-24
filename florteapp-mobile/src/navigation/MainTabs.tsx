@@ -67,6 +67,7 @@ export const MainTabs: React.FC = () => (
           routeName === 'ChannelChat' ||
           routeName === 'CreateChannel' ||
           routeName === 'CommunitySettings' ||
+          routeName === 'CommunityMembers' ||
           routeName === 'CreateCommunity';
         return {
           title: 'Comunidades',

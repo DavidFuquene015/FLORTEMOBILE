@@ -107,6 +107,36 @@ export const groupRepository = {
     return rows.map(mapGroupMember);
   },
 
+  async listMembersWithProfiles(groupId: string): Promise<
+    Array<{
+      userId: string;
+      firstName: string;
+      lastName: string;
+      avatarUrl: string | null;
+      role: GroupMember['role'];
+      joinedAt: Date;
+    }>
+  > {
+    const [rows] = await getPool().query<RowDataPacket[]>(
+      `SELECT gm.user_id AS userId, gm.role, gm.joined_at AS joinedAt,
+              u.first_name AS firstName, u.last_name AS lastName, u.avatar_url AS avatarUrl
+       FROM group_members gm
+       INNER JOIN users u ON u.id = gm.user_id
+       WHERE gm.group_id = :groupId
+       ORDER BY CASE gm.role WHEN 'admin' THEN 0 WHEN 'mentor' THEN 1 ELSE 2 END,
+                u.first_name ASC`,
+      { groupId }
+    );
+    return rows.map((row) => ({
+      userId: row.userId,
+      firstName: row.firstName,
+      lastName: row.lastName,
+      avatarUrl: row.avatarUrl ?? null,
+      role: row.role as GroupMember['role'],
+      joinedAt: row.joinedAt
+    }));
+  },
+
   async removeMember(groupId: string, userId: string): Promise<void> {
     await getPool().execute<ResultSetHeader>(
       'DELETE FROM group_members WHERE group_id = :groupId AND user_id = :userId',

@@ -83,6 +83,7 @@ export const groupController = {
       throw new AppError('No se proporcionó ningún archivo', 400);
     }
 
+    await groupService.assertCanManageBranding(id, userId);
     const iconUrl = await uploadBuffer(file.buffer, 'communities', {
       mimetype: file.mimetype,
       filename: file.originalname
@@ -101,11 +102,20 @@ export const groupController = {
       throw new AppError('No se proporcionó ningún archivo', 400);
     }
 
+    await groupService.assertCanManageBranding(id, userId);
     const coverUrl = await uploadBuffer(file.buffer, 'communities', {
       mimetype: file.mimetype,
       filename: file.originalname
     });
     const group = await groupService.updateCover(id, coverUrl);
     res.json({ success: true, group });
+  },
+
+  listMembers: async (req: Request, res: Response) => {
+    const userId = req.user?.userId;
+    if (!userId) throw new AppError('Autenticación requerida', 401);
+    const { id } = req.params;
+    const members = await groupService.listCommunityMembers(id, userId);
+    res.json({ success: true, members });
   }
 };

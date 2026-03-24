@@ -81,6 +81,19 @@ export const groupService = {
     await groupRepository.deleteGroup(groupId);
   },
 
+  async assertCanManageBranding(groupId: string, userId: string): Promise<StudyGroup> {
+    const group = await groupRepository.findById(groupId);
+    if (!group) {
+      throw new AppError('Comunidad no encontrada', 404);
+    }
+    const isOwner = group.createdBy === userId;
+    const role = await groupRepository.getMemberRole(groupId, userId);
+    if (!isOwner && role !== 'admin') {
+      throw new AppError('Solo el dueño o un administrador puede cambiar la imagen de la comunidad', 403);
+    }
+    return group;
+  },
+
   async updateIcon(groupId: string, iconUrl: string): Promise<StudyGroup> {
     const group = await groupRepository.findById(groupId);
     if (!group) {
@@ -95,6 +108,18 @@ export const groupService = {
       throw new AppError('Comunidad no encontrada', 404);
     }
     return await groupRepository.updateCover(groupId, coverUrl);
+  },
+
+  async listCommunityMembers(groupId: string, viewerId: string) {
+    const group = await groupRepository.findById(groupId);
+    if (!group) {
+      throw new AppError('Comunidad no encontrada', 404);
+    }
+    const role = await groupRepository.getMemberRole(groupId, viewerId);
+    if (!role && group.createdBy !== viewerId) {
+      throw new AppError('Debes ser miembro para ver la lista de miembros', 403);
+    }
+    return groupRepository.listMembersWithProfiles(groupId);
   },
 
   async updateGroup(
