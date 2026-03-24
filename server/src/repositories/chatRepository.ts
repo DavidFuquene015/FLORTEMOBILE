@@ -11,15 +11,28 @@ const mapChat = (row: RowDataPacket): Chat => ({
   createdAt: row.created_at
 });
 
-const mapMessage = (row: RowDataPacket): Message => ({
-  id: row.id,
-  chatId: row.chat_id,
-  senderId: row.sender_id,
-  content: row.content ?? '',
-  attachmentUrl: row.attachment_url,
-  sharedPostId: row.shared_post_id ?? null,
-  createdAt: row.created_at
-});
+const mapMessage = (row: RowDataPacket): Message => {
+  const replyTo =
+    row.reply_id != null
+      ? {
+          id: row.reply_id as string,
+          senderId: row.reply_sender_id as string,
+          content: (row.reply_content as string) ?? '',
+          attachmentUrl: (row.reply_attachment_url as string | null) ?? null
+        }
+      : null;
+  return {
+    id: row.id,
+    chatId: row.chat_id,
+    senderId: row.sender_id,
+    content: row.content ?? '',
+    attachmentUrl: row.attachment_url,
+    sharedPostId: row.shared_post_id ?? null,
+    replyToMessageId: row.reply_to_message_id ?? null,
+    replyTo,
+    createdAt: row.created_at
+  };
+};
 
 export const chatRepository = {
   async findDirectChatBetween(userA: string, userB: string): Promise<Chat | null> {
@@ -94,6 +107,7 @@ export const chatRepository = {
               MAX(m.created_at) AS last_message_at,
               (SELECT CASE 
                 WHEN shared_post_id IS NOT NULL AND (content IS NULL OR TRIM(content) = '') THEN 'Publicación compartida'
+                WHEN attachment_url IS NOT NULL AND (content IS NULL OR TRIM(content) = '') THEN '📎 Archivo'
                 ELSE content
               END FROM messages WHERE chat_id = c.id ORDER BY created_at DESC LIMIT 1) AS last_message
        FROM chats c
@@ -124,15 +138,16 @@ export const chatRepository = {
   async createMessage(input: CreateMessageInput): Promise<Message> {
     const id = crypto.randomUUID();
     const [result] = await getPool().execute<ResultSetHeader>(
-      `INSERT INTO messages (id, chat_id, sender_id, content, attachment_url, shared_post_id)
-       VALUES (:id, :chatId, :senderId, :content, :attachmentUrl, :sharedPostId)`,
+      `INSERT INTO messages (id, chat_id, sender_id, content, attachment_url, shared_post_id, reply_to_message_id)
+       VALUES (:id, :chatId, :senderId, :content, :attachmentUrl, :sharedPostId, :replyToMessageId)`,
       {
         id,
         chatId: input.chatId,
         senderId: input.senderId,
         content: input.content,
         attachmentUrl: input.attachmentUrl ?? null,
-        sharedPostId: input.sharedPostId ?? null
+        sharedPostId: input.sharedPostId ?? null,
+        replyToMessageId: input.replyToMessageId ?? null
       }
     );
 
@@ -152,9 +167,15 @@ export const chatRepository = {
 
   async getMessages(chatId: string, limit = 50): Promise<Message[]> {
     const [rows] = await getPool().query<RowDataPacket[]>(
-      `SELECT * FROM messages
-       WHERE chat_id = :chatId
-       ORDER BY created_at DESC
+      `SELECT m.*,
+         r.id AS reply_id,
+         r.sender_id AS reply_sender_id,
+         r.content AS reply_content,
+         r.attachment_url AS reply_attachment_url
+       FROM messages m
+       LEFT JOIN messages r ON r.id = m.reply_to_message_id
+       WHERE m.chat_id = :chatId
+       ORDER BY m.created_at DESC
        LIMIT :limit`,
       { chatId, limit }
     );
@@ -163,7 +184,14 @@ export const chatRepository = {
 
   async findMessageById(messageId: string): Promise<Message | null> {
     const [rows] = await getPool().query<RowDataPacket[]>(
-      'SELECT * FROM messages WHERE id = :messageId LIMIT 1',
+      `SELECT m.*,
+         r.id AS reply_id,
+         r.sender_id AS reply_sender_id,
+         r.content AS reply_content,
+         r.attachment_url AS reply_attachment_url
+       FROM messages m
+       LEFT JOIN messages r ON r.id = m.reply_to_message_id
+       WHERE m.id = :messageId LIMIT 1`,
       { messageId }
     );
     if (rows.length === 0) return null;

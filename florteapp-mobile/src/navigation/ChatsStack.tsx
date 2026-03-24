@@ -19,9 +19,9 @@ export const ChatsStack: React.FC = () => {
         headerShown: true,
         headerShadowVisible: false,
         headerBackTitle: '',
-        headerStyle: { backgroundColor: colors.background },
-        headerTintColor: colors.accent,
-        headerTitleStyle: { color: colors.text, fontWeight: '600' },
+        headerStyle: { backgroundColor: colors.accent },
+        headerTintColor: '#fff',
+        headerTitleStyle: { color: '#fff', fontWeight: '600', fontSize: 17 },
         contentStyle: { backgroundColor: colors.background },
       }}
     >

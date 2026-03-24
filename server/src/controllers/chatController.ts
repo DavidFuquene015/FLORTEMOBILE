@@ -33,6 +33,18 @@ export const chatController = {
     res.json({ success: true, messages });
   },
 
+  uploadAttachment: async (req: Request, res: Response) => {
+    const userId = req.user?.userId;
+    if (!userId) throw new AppError('Autenticación requerida', 401);
+    const { chatId } = req.params;
+    const file = req.file;
+    if (!file?.buffer?.length) {
+      throw new AppError('No se recibió ningún archivo', 400);
+    }
+    const url = await chatService.uploadAttachment(chatId, userId, file);
+    res.json({ success: true, url });
+  },
+
   sendMessage: async (req: Request, res: Response) => {
     const userId = req.user?.userId;
     if (!userId) throw new AppError('Autenticación requerida', 401);
@@ -41,9 +53,10 @@ export const chatController = {
     const message = await chatService.sendMessage({
       chatId,
       senderId: userId,
-      content: data.content ?? '',
+      content: data.content?.trim() ?? '',
       attachmentUrl: data.attachmentUrl ?? undefined,
-      sharedPostId: data.sharedPostId ?? undefined
+      sharedPostId: data.sharedPostId ?? undefined,
+      replyToMessageId: data.replyToMessageId ?? undefined
     });
     res.status(201).json({ success: true, message });
   },

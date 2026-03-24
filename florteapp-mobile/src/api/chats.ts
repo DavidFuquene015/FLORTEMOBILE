@@ -1,4 +1,4 @@
-import { api } from './client';
+import { api, postFormData } from './client';
 import type { Chat, Message, CreateChatPayload, SendMessagePayload } from '../types/chat';
 
 interface ListChatsResponse {
@@ -66,6 +66,24 @@ export async function getMessages(chatId: string): Promise<Message[]> {
 export async function sendMessage(chatId: string, payload: SendMessagePayload): Promise<Message> {
   const { data } = await api.post<SendMessageResponse>(`/chats/${chatId}/messages`, payload);
   return data.message;
+}
+
+export async function uploadChatAttachment(
+  chatId: string,
+  uri: string,
+  mimeType: string,
+  fileName: string
+): Promise<string> {
+  const data = await postFormData<{ success: boolean; url?: string }>(
+    `/chats/${chatId}/messages/attachment`,
+    () => {
+      const fd = new FormData();
+      fd.append('file', { uri, type: mimeType, name: fileName } as any);
+      return fd;
+    }
+  );
+  if (!data?.url) throw new Error('No se obtuvo URL del adjunto');
+  return data.url;
 }
 
 export async function deleteMessage(chatId: string, messageId: string): Promise<void> {

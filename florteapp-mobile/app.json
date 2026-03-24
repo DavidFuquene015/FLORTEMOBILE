@@ -14,7 +14,10 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.florteapp.mobile"
+      "bundleIdentifier": "com.florteapp.mobile",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "La app necesita el micrófono para enviar notas de voz en el chat."
+      }
     },
     "plugins": [
       [

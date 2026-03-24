@@ -6,6 +6,13 @@ export interface Chat {
   createdAt: Date;
 }
 
+export interface MessageReplyPreview {
+  id: string;
+  senderId: string;
+  content: string;
+  attachmentUrl?: string | null;
+}
+
 export interface Message {
   id: string;
   chatId: string;
@@ -13,6 +20,8 @@ export interface Message {
   content: string;
   attachmentUrl?: string | null;
   sharedPostId?: string | null;
+  replyToMessageId?: string | null;
+  replyTo?: MessageReplyPreview | null;
   createdAt: Date;
 }
 
@@ -29,4 +38,5 @@ export interface CreateMessageInput {
   content: string;
   attachmentUrl?: string;
   sharedPostId?: string | null;
+  replyToMessageId?: string | null;
 }

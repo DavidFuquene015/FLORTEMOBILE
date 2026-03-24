@@ -52,6 +52,36 @@ export const communityIconUpload = multer({
   }
 });
 
+/** Adjuntos en chats privados/grupo: imagen, vídeo o audio (nota de voz). */
+export const chatAttachmentUpload = multer({
+  storage: memoryStorage,
+  limits: {
+    fileSize: 45 * 1024 * 1024
+  },
+  fileFilter: (_req, file, cb) => {
+    const mt = (file.mimetype || '').toLowerCase();
+    if (
+      mt.startsWith('image/') ||
+      mt.startsWith('video/') ||
+      mt.startsWith('audio/') ||
+      mt === 'application/octet-stream'
+    ) {
+      cb(null, true);
+      return;
+    }
+    const on = (file.originalname || '').toLowerCase();
+    if (
+      /\.(jpe?g|png|gif|webp|heic|heif|mp4|mov|m4v|webm|mkv|m4a|aac|mp3|wav|ogg|opus|caf)$/i.test(
+        on
+      )
+    ) {
+      cb(null, true);
+      return;
+    }
+    cb(new Error('Solo se permiten imágenes, videos o audio'));
+  }
+});
+
 /** Adjuntos en canales de comunidad (imagen o video, subida a Cloudinary). */
 export const channelAttachmentUpload = multer({
   storage: memoryStorage,
